@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <title>Home M365 Family TH - ผูกบัญชี LINE เพื่อรับการแจ้งเตือน</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { --line-green: #06C755; }
+    body {
+      font-family: 'Sarabun', sans-serif; background-color: #f4f6f9; 
+      display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box;
+    }
+    .card { background: white; width: 100%; max-width: 400px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); overflow: hidden; }
+    .header { background: var(--line-green); color: white; text-align: center; padding: 20px; font-size: 20px; font-weight: bold; }
+    .content { padding: 30px 20px; text-align: center; }
+    
+    /* ส่วนของโลโก้และหัวข้อ */
+    .brand-section { margin-bottom: 25px; }
+    .brand-section img { width: 50px; height: 50px; margin-bottom: 10px; }
+    .brand-section h3 { margin: 0 0 5px 0; color: #333; font-size: 18px; }
+    .brand-section p { margin: 0; color: #666; font-size: 14px; }
+
+    .input-group { text-align: left; margin-bottom: 20px; }
+    .input-group label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 14px; color: #444; }
+    .input-group input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 15px; font-family: 'Sarabun', sans-serif; box-sizing: border-box; transition: 0.3s; }
+    .input-group input:focus { border-color: var(--line-green); outline: none; box-shadow: 0 0 0 2px rgba(6, 199, 85, 0.2); }
+    .btn { background: var(--line-green); color: white; border: none; width: 100%; padding: 14px; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+    .btn:disabled { background: #ccc; cursor: not-allowed; }
+    .btn:hover:not(:disabled) { background: #05b34c; }
+    .msg-box { margin-top: 15px; padding: 12px; border-radius: 8px; font-size: 14px; display: none; }
+    .msg-success { background: #e8f5e9; color: #2e7d32; border: 1px solid #c8e6c9; }
+    .msg-error { background: #ffebee; color: #c62828; border: 1px solid #ffcdd2; }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <div class="header">
+      Home M365 Family TH
+    </div>
+    
+    <div class="content">
+      <div class="brand-section">
+        <img src="https://upload.wikimedia.org/wikipedia/commons/4/41/LINE_logo.svg" alt="LINE Icon">
+        <h3>เชื่อมต่อการแจ้งเตือน LINE</h3>
+        <p>กรุณากรอกอีเมลเพื่อผูกบัญชีรับการแจ้งเตือน</p>
+      </div>
+
+      <form onsubmit="submitForm(event)">
+        <div class="input-group">
+          <label>อีเมลที่ลงทะเบียนไว้</label>
+          <input type="email" id="email" placeholder="ตัวอย่าง: example@email.com" required>
+        </div>
+        <button type="submit" id="btnSubmit" class="btn" disabled>กำลังเตรียมระบบ...</button>
+      </form>
+
+      <div id="msgBox" class="msg-box"></div>
+    </div>
+  </div>
+
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <script>
+    // ==========================================
+    // 🛑 ข้อมูลการเชื่อมต่อ 🛑
+    // ==========================================
+    const MY_LIFF_ID = "2009577141-d9xSX5j1"; 
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbz8syQhGQB9_mXx7XcLCCZyDgvIALgBcRP6dpnpcHvssxLjSNzC3P8o8lpzCCie4jXdYQ/exec"; 
+    
+    let currentUid = "";
+
+    // ตั้งค่า LIFF
+    async function initLiff() {
+      try {
+        await liff.init({ liffId: MY_LIFF_ID });
+        if (liff.isLoggedIn()) {
+          const profile = await liff.getProfile();
+          currentUid = profile.userId;
+          
+          const btn = document.getElementById("btnSubmit");
+          btn.innerText = "ยืนยันการผูกบัญชี";
+          btn.disabled = false;
+        } else {
+          liff.login({ redirectUri: window.location.href });
+        }
+      } catch (err) {
+        showMsg("❌ ระบบ LIFF ขัดข้อง: " + err.message, "error");
+      }
+    }
+    
+    window.onload = initLiff;
+
+    // ส่งข้อมูลไป Google Apps Script
+    function submitForm(event) {
+      event.preventDefault();
+      
+      const btn = document.getElementById("btnSubmit");
+      const email = document.getElementById("email").value;
+      
+      btn.innerText = "กำลังบันทึกข้อมูล...";
+      btn.disabled = true;
+      document.getElementById("msgBox").style.display = "none";
+
+      const urlWithData = GAS_API_URL + "?email=" + encodeURIComponent(email) + "&lineUid=" + encodeURIComponent(currentUid);
+
+      fetch(urlWithData, { method: "GET" })
+        .then(res => res.json())
+        .then(data => {
+          btn.innerText = "ยืนยันการผูกบัญชี";
+          btn.disabled = false;
+          
+          if (data.success) {
+            showMsg("✅ " + data.message, "success");
+            setTimeout(() => { if(liff.isInClient()) liff.closeWindow(); }, 3000);
+          } else {
+            showMsg("❌ " + data.message, "error");
+          }
+        })
+        .catch(err => {
+          btn.innerText = "ยืนยันการผูกบัญชี";
+          btn.disabled = false;
+          showMsg("❌ ติดต่อฐานข้อมูลไม่ได้: " + err.message, "error");
+        });
+    }
+
+    function showMsg(text, type) {
+      const box = document.getElementById("msgBox");
+      box.innerText = text;
+      box.className = "msg-box " + (type === "success" ? "msg-success" : "msg-error");
+      box.style.display = "block";
+    }
+  </script>
+</body>
+</html>
